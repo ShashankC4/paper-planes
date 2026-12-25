@@ -63,10 +63,15 @@ body {
   box-shadow: 0 0 12px 2px rgba(255, 90, 31, 0.85);
 }
 
-.sound {
+.controls {
   position: fixed;
   top: 18px;
   right: 18px;
+  display: flex;
+  gap: 8px;
+}
+
+.sound {
   display: grid;
   place-items: center;
   width: 34px;
@@ -103,9 +108,13 @@ body {
 }
 
 @media (max-width: 560px) {
-  .sound {
+  .controls {
     top: 12px;
     right: 12px;
+    gap: 6px;
+  }
+
+  .sound {
     width: 30px;
     height: 30px;
   }

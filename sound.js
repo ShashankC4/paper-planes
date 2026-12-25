@@ -1,19 +1,40 @@
 (() => {
   'use strict';
 
-  const STORAGE_KEY = 'paper-planes-sound';
+  const SOUND_KEY = 'paper-planes-sound';
+  const MUSIC_KEY = 'paper-planes-music';
   const MASTER_VOLUME = 0.32;
+  const MUSIC_VOLUME = 0.5;
+
+  // Warm, airy chord progression: Cmaj9 -> Am9 -> Fmaj7 -> G6add9
+  const CHORDS = [
+    [130.81, 196.00, 246.94, 293.66, 329.63],
+    [110.00, 164.81, 196.00, 246.94, 261.63],
+    [87.31, 130.81, 164.81, 220.00, 261.63],
+    [98.00, 146.83, 164.81, 246.94, 293.66],
+  ];
+  const CHORD_LENGTH = 9; // seconds
+  const BELL_NOTES = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50];
 
   let ctx = null;
   let master = null;
+  let musicBus = null;
   let noiseBuffer = null;
   let enabled = true;
+  let musicEnabled = true;
   let lastBurnAt = 0;
   let lastWhooshAt = 0;
   let crackleTimer = 0;
 
+  let musicStarted = false;
+  let chordIndex = 0;
+  let nextChordAt = 0;
+  let nextBellAt = 0;
+  let padVoices = [];
+
   try {
-    if (localStorage.getItem(STORAGE_KEY) === 'off') enabled = false;
+    if (localStorage.getItem(SOUND_KEY) === 'off') enabled = false;
+    if (localStorage.getItem(MUSIC_KEY) === 'off') musicEnabled = false;
   } catch (_) { /* storage unavailable */ }
 
   function ensure() {
@@ -29,6 +50,10 @@
       master.gain.value = enabled ? MASTER_VOLUME : 0;
       master.connect(ctx.destination);
 
+      musicBus = ctx.createGain();
+      musicBus.gain.value = 0;
+      musicBus.connect(master);
+
       const length = ctx.sampleRate;
       noiseBuffer = ctx.createBuffer(1, length, ctx.sampleRate);
       const data = noiseBuffer.getChannelData(0);
@@ -36,6 +61,145 @@
     }
     if (ctx.state === 'suspended') ctx.resume().catch(() => {});
     return ctx;
+  }
+
+  function startMusic() {
+    if (musicStarted || !ctx) return;
+    musicStarted = true;
+    const now = ctx.currentTime;
+
+    // Soft low-pass filter with a slow breathing sweep
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 680;
+    filter.Q.value = 0.5;
+    filter.connect(musicBus);
+
+    const lfo = ctx.createOscillator();
+    const lfoGain = ctx.createGain();
+    lfo.type = 'sine';
+    lfo.frequency.value = 0.07;
+    lfoGain.gain.value = 220;
+    lfo.connect(lfoGain);
+    lfoGain.connect(filter.frequency);
+    lfo.start(now);
+
+    // Five sustained pad voices: a sine with a softly detuned triangle layer
+    padVoices = CHORDS[0].map((freq, i) => {
+      const gain = ctx.createGain();
+      gain.gain.value = i === 0 ? 0.06 : 0.045;
+      gain.connect(filter);
+
+      const sine = ctx.createOscillator();
+      sine.type = 'sine';
+      sine.frequency.value = freq;
+      sine.connect(gain);
+      sine.start(now);
+
+      const tri = ctx.createOscillator();
+      tri.type = 'triangle';
+      tri.frequency.value = freq;
+      tri.detune.value = (i % 2 ? 1 : -1) * 4;
+      const triGain = ctx.createGain();
+      triGain.gain.value = 0.28;
+      tri.connect(triGain);
+      triGain.connect(gain);
+      tri.start(now);
+
+      return { sine, tri, freq };
+    });
+
+    // Whisper-quiet airy breeze underneath the pad
+    const wind = ctx.createBufferSource();
+    wind.buffer = noiseBuffer;
+    wind.loop = true;
+    const windFilter = ctx.createBiquadFilter();
+    windFilter.type = 'lowpass';
+    windFilter.frequency.value = 280;
+    const windGain = ctx.createGain();
+    windGain.gain.value = 0.014;
+    wind.connect(windFilter);
+    windFilter.connect(windGain);
+    windGain.connect(musicBus);
+    wind.start(now);
+
+    nextChordAt = now + CHORD_LENGTH;
+    nextBellAt = now + 2.5;
+    fadeMusic(musicEnabled);
+  }
+
+  function fadeMusic(on) {
+    if (!ctx || !musicBus) return;
+    musicBus.gain.setTargetAtTime(on ? MUSIC_VOLUME : 0, ctx.currentTime, on ? 1.2 : 0.4);
+  }
+
+  function nextChord() {
+    chordIndex = (chordIndex + 1) % CHORDS.length;
+    const target = CHORDS[chordIndex];
+    const now = ctx.currentTime;
+    const glide = 3.2;
+
+    // Pair each voice with the closest unused note to keep the glide smooth.
+    const remaining = target.slice();
+    for (const voice of padVoices) {
+      let best = 0;
+      let bestDist = Infinity;
+      for (let i = 0; i < remaining.length; i++) {
+        const dist = Math.abs(Math.log2(remaining[i] / voice.freq));
+        if (dist < bestDist) { bestDist = dist; best = i; }
+      }
+      const freq = remaining.splice(best, 1)[0];
+      voice.freq = freq;
+      voice.sine.frequency.exponentialRampToValueAtTime(freq, now + glide);
+      voice.tri.frequency.exponentialRampToValueAtTime(freq, now + glide);
+    }
+    nextChordAt = now + CHORD_LENGTH;
+  }
+
+  function bell() {
+    const now = ctx.currentTime;
+    const freq = BELL_NOTES[Math.floor(Math.random() * BELL_NOTES.length)];
+    const dur = 2.2 + Math.random() * 1.2;
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.035, now + 0.025);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+    const out = g;
+    if (ctx.createStereoPanner) {
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = Math.random() * 1.2 - 0.6;
+      g.connect(pan);
+      pan.connect(musicBus);
+    } else {
+      g.connect(musicBus);
+    }
+
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    osc.connect(out);
+    osc.start(now);
+    osc.stop(now + dur + 0.02);
+
+    const harmonic = ctx.createOscillator();
+    harmonic.type = 'sine';
+    harmonic.frequency.value = freq * 2;
+    const hg = ctx.createGain();
+    hg.gain.value = 0.14;
+    harmonic.connect(hg);
+    hg.connect(out);
+    harmonic.start(now);
+    harmonic.stop(now + dur + 0.02);
+
+    nextBellAt = now + 2.8 + Math.random() * 4.2;
+  }
+
+  function updateMusic() {
+    if (!ctx || !musicStarted) return;
+    if (ctx.currentTime >= nextChordAt) nextChord();
+    if (ctx.currentTime >= nextBellAt) bell();
   }
 
   function noiseBurst(o) {
@@ -124,7 +288,6 @@
     if (nowMs - lastBurnAt < 75) return;
     lastBurnAt = nowMs;
 
-    // Paper catching: a quick sizzle plus a few sharp crackles.
     noiseBurst({ type: 'bandpass', freq: 2500, freqEnd: 850, q: 1.1, duration: 0.3, gain: 0.26, attack: 0.004 });
     const pops = 3 + Math.floor(Math.random() * 3);
     for (let i = 0; i < pops; i++) {
@@ -153,7 +316,9 @@
   }
 
   function tick(dt, fireActive) {
-    if (!enabled || !fireActive || !ctx) return;
+    if (!ctx) return;
+    if (musicEnabled) updateMusic();
+    if (!enabled || !fireActive) return;
     crackleTimer -= dt;
     if (crackleTimer <= 0) {
       cracklePop(0, 0.015 + Math.random() * 0.03);
@@ -161,15 +326,34 @@
     }
   }
 
+  function unlock() {
+    const c = ensure();
+    if (c) startMusic();
+    return c;
+  }
+
   function setEnabled(value) {
     enabled = !!value;
-    try { localStorage.setItem(STORAGE_KEY, enabled ? 'on' : 'off'); } catch (_) { /* ignore */ }
+    try { localStorage.setItem(SOUND_KEY, enabled ? 'on' : 'off'); } catch (_) { /* ignore */ }
     if (master && ctx) master.gain.setTargetAtTime(enabled ? MASTER_VOLUME : 0, ctx.currentTime, 0.03);
     return enabled;
   }
 
+  function setMusicEnabled(value) {
+    musicEnabled = !!value;
+    try { localStorage.setItem(MUSIC_KEY, musicEnabled ? 'on' : 'off'); } catch (_) { /* ignore */ }
+    fadeMusic(musicEnabled);
+    return musicEnabled;
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (!ctx) return;
+    if (document.hidden) ctx.suspend().catch(() => {});
+    else ctx.resume().catch(() => {});
+  });
+
   window.PaperSound = {
-    unlock: ensure,
+    unlock,
     fireOn,
     fireOff,
     planeBurn,
@@ -178,5 +362,8 @@
     setEnabled,
     toggle: () => setEnabled(!enabled),
     isEnabled: () => enabled,
+    setMusicEnabled,
+    toggleMusic: () => setMusicEnabled(!musicEnabled),
+    isMusicEnabled: () => musicEnabled,
   };
 })();

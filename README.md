@@ -9,9 +9,10 @@ Open `index.html` in any modern browser — no install, build step, or server re
 - **Move the mouse:** steer the fire cursor through the sky.
 - **Left click (or Space):** toggle fire on / off.
 - **Touch a plane with the flame:** it burns, smokes, and a fresh plane glides in from an edge.
-- **M or the speaker button (top right):** mute / unmute sound.
+- **M or the speaker button (top right):** mute / unmute sound effects.
+- **N or the music button (top right):** mute / unmute the background music.
 
-Sound is synthesized in the browser with the Web Audio API — no audio files or downloads. It includes a flame whoosh on ignition, quiet fire crackle, a paper sizzle when a plane burns, and soft air swishes as startled planes scatter. Browsers require a click before audio can start, so sound begins on your first interaction.
+All audio is synthesized in the browser with the Web Audio API — no audio files or downloads. The background music is a slow, calm ambient pad (a gently crossfading Cmaj9 → Am9 → Fmaj7 → G6add9 progression) with sparse pentatonic bell notes and a whisper of breeze. Sound effects include a flame whoosh on ignition, quiet fire crackle, a paper sizzle when a plane burns, and soft air swishes as startled planes scatter. Browsers require a click before audio can start, so audio begins on your first interaction; both mute choices are remembered locally.
 
 ## Flock behaviour
 

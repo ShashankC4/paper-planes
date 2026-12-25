@@ -5,13 +5,17 @@
   const ctx = canvas.getContext('2d');
   const hint = document.getElementById('hint');
   const soundButton = document.getElementById('sound');
+  const musicButton = document.getElementById('music');
 
-  function syncSoundButton() {
-    const on = window.PaperSound.isEnabled();
-    soundButton.classList.toggle('muted', !on);
-    soundButton.setAttribute('aria-pressed', String(on));
+  function syncAudioButtons() {
+    const sfx = window.PaperSound.isEnabled();
+    const music = window.PaperSound.isMusicEnabled();
+    soundButton.classList.toggle('muted', !sfx);
+    soundButton.setAttribute('aria-pressed', String(sfx));
+    musicButton.classList.toggle('muted', !music);
+    musicButton.setAttribute('aria-pressed', String(music));
   }
-  syncSoundButton();
+  syncAudioButtons();
 
   const TAU = Math.PI * 2;
   const LIGHT_ANGLE = -2.3; // sunlight from the upper-left, in screen radians
@@ -864,7 +868,13 @@
   soundButton.addEventListener('click', () => {
     window.PaperSound.unlock();
     window.PaperSound.toggle();
-    syncSoundButton();
+    syncAudioButtons();
+  });
+
+  musicButton.addEventListener('click', () => {
+    window.PaperSound.unlock();
+    window.PaperSound.toggleMusic();
+    syncAudioButtons();
   });
 
   window.addEventListener('keydown', (e) => {
@@ -879,7 +889,11 @@
     } else if (e.code === 'KeyM') {
       window.PaperSound.unlock();
       window.PaperSound.toggle();
-      syncSoundButton();
+      syncAudioButtons();
+    } else if (e.code === 'KeyN') {
+      window.PaperSound.unlock();
+      window.PaperSound.toggleMusic();
+      syncAudioButtons();
     }
   });
 
