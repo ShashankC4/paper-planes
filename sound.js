@@ -290,45 +290,65 @@
 
     const v = 0.92 + Math.random() * 0.16; // slight variation between burns
 
-    // 1. Soft ignition flare: swells up gently instead of snapping on.
+    // 1. Ignition flare: swells up smoothly (no tap) with a fuller flame lick.
     noiseBurst({
       type: 'lowpass',
-      freq: 480 * v,
-      freqEnd: 1150 * v,
+      freq: 560 * v,
+      freqEnd: 1500 * v,
       q: 0.7,
-      duration: 0.32,
-      gain: 0.17,
-      attack: 0.055,
+      duration: 0.36,
+      gain: 0.25,
+      attack: 0.04,
     });
-    thump(135 * v, 58, 0.19, 0.045);
+    noiseBurst({
+      type: 'bandpass',
+      freq: 700 * v,
+      freqEnd: 2000 * v,
+      q: 0.6,
+      duration: 0.24,
+      gain: 0.11,
+      attack: 0.03,
+    });
+    thump(140 * v, 55, 0.21, 0.085);
 
     // 2. Paper curling and crinkling as the fold catches.
     noiseBurst({
       type: 'bandpass',
-      freq: 1500 * v,
-      freqEnd: 2700 * v,
-      q: 0.9,
-      duration: 0.42,
-      gain: 0.12,
-      attack: 0.03,
+      freq: 1700 * v,
+      freqEnd: 3200 * v,
+      q: 1.1,
+      duration: 0.48,
+      gain: 0.20,
+      attack: 0.025,
       rate: 0.95 + Math.random() * 0.15,
     });
 
-    // 3. Thin sizzling tail that fades out like burning paper.
+    // 3. Brighter sizzling tail that fades out like burning paper.
     noiseBurst({
       type: 'highpass',
-      freq: 3100 * v,
+      freq: 3500 * v,
       q: 0.7,
-      duration: 0.55,
-      gain: 0.045,
-      attack: 0.08,
-      delay: 0.06,
+      duration: 0.65,
+      gain: 0.09,
+      attack: 0.07,
+      delay: 0.05,
     });
 
-    // 4. Scattered small crackles, starting after the flare so nothing clicks at t = 0.
-    const pops = 4 + Math.floor(Math.random() * 4);
+    // 4. Denser crackles plus a couple of crisp paper snaps, after the flare onset.
+    const pops = 6 + Math.floor(Math.random() * 4);
     for (let i = 0; i < pops; i++) {
-      cracklePop(0.09 + Math.random() * 0.48, 0.022 + Math.random() * 0.038);
+      cracklePop(0.07 + Math.random() * 0.5, 0.04 + Math.random() * 0.05);
+    }
+    for (let i = 0; i < 2; i++) {
+      noiseBurst({
+        type: 'bandpass',
+        freq: 3600 + Math.random() * 1500,
+        q: 1.4,
+        duration: 0.022 + Math.random() * 0.015,
+        gain: 0.085 + Math.random() * 0.035,
+        attack: 0.004,
+        delay: 0.12 + Math.random() * 0.28,
+      });
     }
   }
 
