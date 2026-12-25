@@ -4,6 +4,14 @@
   const canvas = document.getElementById('sky');
   const ctx = canvas.getContext('2d');
   const hint = document.getElementById('hint');
+  const soundButton = document.getElementById('sound');
+
+  function syncSoundButton() {
+    const on = window.PaperSound.isEnabled();
+    soundButton.classList.toggle('muted', !on);
+    soundButton.setAttribute('aria-pressed', String(on));
+  }
+  syncSoundButton();
 
   const TAU = Math.PI * 2;
   const LIGHT_ANGLE = -2.3; // sunlight from the upper-left, in screen radians
@@ -372,6 +380,7 @@
           ay += (awayY + tangY * 0.55) * strength;
         }
       }
+      if (panic > 0.4 && p.panic < 0.2) window.PaperSound.whoosh(panic);
       p.panic += (panic - p.panic) * Math.min(1, dt * 8);
 
       const aLen = Math.hypot(ax, ay);
@@ -418,6 +427,7 @@
         if (pointSegmentDist(pointer.x, pointer.y, noseX, noseY, tailX, tailY) < FLAME_RADIUS + 4 * p.size) {
           p.burning = true;
           p.burn = 0;
+          window.PaperSound.planeBurn();
           for (let i = 0; i < 8; i++) spawnEmber(p.x, p.y);
         }
       }
@@ -441,6 +451,7 @@
 
     updateParticles(dt);
     updateClouds(dt);
+    window.PaperSound.tick(dt, fireOn && pointer.active);
   }
 
   function clampPlanes() {
@@ -822,8 +833,11 @@
   }
 
   function toggleFire() {
+    window.PaperSound.unlock();
     fireOn = !fireOn;
     hint.classList.toggle('burning', fireOn);
+    if (fireOn) window.PaperSound.fireOn();
+    else window.PaperSound.fireOff();
   }
 
   canvas.addEventListener('pointermove', (e) => {
@@ -847,6 +861,12 @@
 
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
+  soundButton.addEventListener('click', () => {
+    window.PaperSound.unlock();
+    window.PaperSound.toggle();
+    syncSoundButton();
+  });
+
   window.addEventListener('keydown', (e) => {
     if (e.code === 'Space') {
       e.preventDefault();
@@ -856,6 +876,10 @@
         pointer.active = true;
       }
       toggleFire();
+    } else if (e.code === 'KeyM') {
+      window.PaperSound.unlock();
+      window.PaperSound.toggle();
+      syncSoundButton();
     }
   });
 

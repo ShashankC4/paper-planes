@@ -63,7 +63,53 @@ body {
   box-shadow: 0 0 12px 2px rgba(255, 90, 31, 0.85);
 }
 
+.sound {
+  position: fixed;
+  top: 18px;
+  right: 18px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  background: rgba(255, 253, 247, 0.62);
+  box-shadow: 0 4px 16px rgba(42, 68, 102, 0.08);
+  backdrop-filter: blur(6px);
+  color: #41556b;
+  cursor: pointer;
+  transition: opacity 0.2s ease, background 0.2s ease;
+}
+
+.sound:hover {
+  background: rgba(255, 253, 247, 0.9);
+}
+
+.sound:focus-visible {
+  outline: 2px solid #e88b4a;
+  outline-offset: 2px;
+}
+
+.sound .slash {
+  display: none;
+}
+
+.sound.muted .waves {
+  display: none;
+}
+
+.sound.muted .slash {
+  display: block;
+}
+
 @media (max-width: 560px) {
+  .sound {
+    top: 12px;
+    right: 12px;
+    width: 30px;
+    height: 30px;
+  }
+
   .hint {
     font-size: 9px;
     bottom: 18px;

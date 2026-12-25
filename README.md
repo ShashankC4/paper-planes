@@ -9,6 +9,9 @@ Open `index.html` in any modern browser — no install, build step, or server re
 - **Move the mouse:** steer the fire cursor through the sky.
 - **Left click (or Space):** toggle fire on / off.
 - **Touch a plane with the flame:** it burns, smokes, and a fresh plane glides in from an edge.
+- **M or the speaker button (top right):** mute / unmute sound.
+
+Sound is synthesized in the browser with the Web Audio API — no audio files or downloads. It includes a flame whoosh on ignition, quiet fire crackle, a paper sizzle when a plane burns, and soft air swishes as startled planes scatter. Browsers require a click before audio can start, so sound begins on your first interaction.
 
 ## Flock behaviour
 
@@ -34,3 +37,4 @@ Each plane has one of three personalities:
 - `index.html` — page shell and on-screen hint
 - `styles.css` — full-screen canvas and hint styling
 - `main.js` — simulation, flocking, fire, particles, and canvas rendering
+- `sound.js` — procedural Web Audio sound effects and mute preference
