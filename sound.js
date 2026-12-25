@@ -4,7 +4,7 @@
   const SOUND_KEY = 'paper-planes-sound';
   const MUSIC_KEY = 'paper-planes-music';
   const MASTER_VOLUME = 0.32;
-  const MUSIC_VOLUME = 0.5;
+  const MUSIC_VOLUME = 0.68;
 
   // Warm, airy chord progression: Cmaj9 -> Am9 -> Fmaj7 -> G6add9
   const CHORDS = [
@@ -163,7 +163,7 @@
 
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(0.035, now + 0.025);
+    g.gain.linearRampToValueAtTime(0.045, now + 0.025);
     g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
 
     const out = g;

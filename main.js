@@ -18,7 +18,43 @@
   syncAudioButtons();
 
   const TAU = Math.PI * 2;
-  const LIGHT_ANGLE = -2.3; // sunlight from the upper-left, in screen radians
+
+  // Day -> afternoon -> evening -> night, looping smoothly.
+  const PHASE_SECONDS = 26;
+  const DAY_PHASES = [
+    {
+      name: 'day',
+      sky: ['#85bde8', '#bcdcf3', '#e4f0f8', '#f5eee4'],
+      sun: [0.16, 0.12], sunColor: [255, 247, 225], sunAlpha: 0.55,
+      cloudTint: [255, 255, 255], cloudAlpha: 1.0,
+      paper: [252, 249, 241], paperLight: 1.0, shadowAlpha: 0.075,
+      stars: 0, moon: 0, lightAngle: -2.30,
+    },
+    {
+      name: 'afternoon',
+      sky: ['#6ba9e0', '#a9cfe9', '#e9d8bb', '#f5cfa5'],
+      sun: [0.72, 0.20], sunColor: [255, 224, 160], sunAlpha: 0.62,
+      cloudTint: [255, 244, 226], cloudAlpha: 0.9,
+      paper: [253, 246, 232], paperLight: 1.0, shadowAlpha: 0.09,
+      stars: 0, moon: 0, lightAngle: -0.90,
+    },
+    {
+      name: 'evening',
+      sky: ['#3d4d80', '#8b648d', '#d98a72', '#f2b184'],
+      sun: [0.84, 0.50], sunColor: [255, 170, 110], sunAlpha: 0.58,
+      cloudTint: [255, 208, 185], cloudAlpha: 0.78,
+      paper: [246, 225, 212], paperLight: 0.93, shadowAlpha: 0.11,
+      stars: 0.3, moon: 0.1, lightAngle: 0.05,
+    },
+    {
+      name: 'night',
+      sky: ['#0a1330', '#16244a', '#23345e', '#2d3c63'],
+      sun: [0.78, 0.18], sunColor: [205, 222, 255], sunAlpha: 0.30,
+      cloudTint: [140, 165, 215], cloudAlpha: 0.28,
+      paper: [216, 228, 246], paperLight: 0.86, shadowAlpha: 0.14,
+      stars: 1.0, moon: 1.0, lightAngle: -0.85,
+    },
+  ];
 
   // Each personality has its own flight dynamics and relationship with the flock.
   const TRAITS = {
@@ -62,13 +98,64 @@
   let planes = [];
   let particles = [];
   let clouds = [];
-  let cloudSprite = null;
+  let cloudSprites = null;
+  let stars = [];
+  let env = null;
 
   const pointer = { x: -999, y: -999, active: false };
   let fireOn = false;
 
   const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
   const rand = (lo, hi) => lo + Math.random() * (hi - lo);
+  const lerp = (a, b, f) => a + (b - a) * f;
+  const lerpRGB = (a, b, f) => [lerp(a[0], b[0], f), lerp(a[1], b[1], f), lerp(a[2], b[2], f)];
+  const rgbStr = (c, a) => a === undefined
+    ? `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`
+    : `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+  const hexToRgb = (hex) => [
+    parseInt(hex.slice(1, 3), 16),
+    parseInt(hex.slice(3, 5), 16),
+    parseInt(hex.slice(5, 7), 16),
+  ];
+
+  for (const phase of DAY_PHASES) phase.skyRGB = phase.sky.map(hexToRgb);
+
+  function buildStars() {
+    stars = [];
+    for (let i = 0; i < 95; i++) {
+      stars.push({
+        x: Math.random(),
+        y: Math.random() * 0.78,
+        r: rand(0.5, 1.5),
+        phase: rand(0, TAU),
+        speed: rand(0.7, 2.2),
+      });
+    }
+  }
+
+  function computeEnvironment(t) {
+    const pos = (t / PHASE_SECONDS) % DAY_PHASES.length;
+    const i = Math.floor(pos);
+    const j = (i + 1) % DAY_PHASES.length;
+    const raw = pos - i;
+    const f = raw * raw * (3 - 2 * raw); // ease in/out so each mood lingers
+    const a = DAY_PHASES[i];
+    const b = DAY_PHASES[j];
+    return {
+      i, j, f,
+      sky: a.skyRGB.map((c, k) => lerpRGB(c, b.skyRGB[k], f)),
+      sun: [lerp(a.sun[0], b.sun[0], f), lerp(a.sun[1], b.sun[1], f)],
+      sunColor: lerpRGB(a.sunColor, b.sunColor, f),
+      sunAlpha: lerp(a.sunAlpha, b.sunAlpha, f),
+      cloudAlpha: lerp(a.cloudAlpha, b.cloudAlpha, f),
+      paper: lerpRGB(a.paper, b.paper, f),
+      paperLight: lerp(a.paperLight, b.paperLight, f),
+      shadowAlpha: lerp(a.shadowAlpha, b.shadowAlpha, f),
+      stars: lerp(a.stars, b.stars, f),
+      moon: lerp(a.moon, b.moon, f),
+      lightAngle: lerp(a.lightAngle, b.lightAngle, f),
+    };
+  }
 
   function targetPopulation() {
     // Enough to feel alive without crowding the sky.
@@ -172,7 +259,7 @@
     buildClouds();
   }
 
-  function makeCloudSprite() {
+  function makeCloudSprite(tint) {
     const c = document.createElement('canvas');
     c.width = 440;
     c.height = 170;
@@ -184,9 +271,9 @@
     ];
     for (const [px, py, r, alpha] of puffs) {
       const grad = g.createRadialGradient(px, py, 2, px, py, r);
-      grad.addColorStop(0, `rgba(255,255,255,${alpha})`);
-      grad.addColorStop(0.55, `rgba(255,255,255,${alpha * 0.5})`);
-      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      grad.addColorStop(0, rgbStr(tint, alpha));
+      grad.addColorStop(0.55, rgbStr(tint, alpha * 0.5));
+      grad.addColorStop(1, rgbStr(tint, 0));
       g.fillStyle = grad;
       g.beginPath();
       g.arc(px, py, r, 0, TAU);
@@ -196,7 +283,7 @@
   }
 
   function buildClouds() {
-    cloudSprite = cloudSprite || makeCloudSprite();
+    if (!cloudSprites) cloudSprites = DAY_PHASES.map((p) => makeCloudSprite(p.cloudTint));
     const count = clamp(Math.round((W * H) / 340000), 3, 8);
     clouds = [];
     for (let i = 0; i < count; i++) {
@@ -567,24 +654,62 @@
 
   function drawSky() {
     const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#85bde8');
-    g.addColorStop(0.55, '#bcdcf3');
-    g.addColorStop(0.88, '#e4f0f8');
-    g.addColorStop(1, '#f5eee4');
+    g.addColorStop(0, rgbStr(env.sky[0]));
+    g.addColorStop(0.55, rgbStr(env.sky[1]));
+    g.addColorStop(0.88, rgbStr(env.sky[2]));
+    g.addColorStop(1, rgbStr(env.sky[3]));
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
 
-    const sun = ctx.createRadialGradient(W * 0.16, H * 0.12, 10, W * 0.16, H * 0.12, Math.max(W, H) * 0.62);
-    sun.addColorStop(0, 'rgba(255,247,225,0.55)');
-    sun.addColorStop(0.45, 'rgba(255,246,226,0.14)');
-    sun.addColorStop(1, 'rgba(255,246,226,0)');
+    if (env.stars > 0.01) {
+      for (const s of stars) {
+        const twinkle = 0.45 + 0.55 * Math.sin(time * s.speed + s.phase);
+        ctx.fillStyle = `rgba(235,242,255,${(env.stars * twinkle).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(s.x * W, s.y * H, s.r, 0, TAU);
+        ctx.fill();
+      }
+    }
+
+    const sx = env.sun[0] * W;
+    const sy = env.sun[1] * H;
+    const sun = ctx.createRadialGradient(sx, sy, 8, sx, sy, Math.max(W, H) * 0.62);
+    sun.addColorStop(0, rgbStr(env.sunColor, env.sunAlpha));
+    sun.addColorStop(0.45, rgbStr(env.sunColor, env.sunAlpha * 0.26));
+    sun.addColorStop(1, rgbStr(env.sunColor, 0));
     ctx.fillStyle = sun;
     ctx.fillRect(0, 0, W, H);
 
-    if (cloudSprite) {
+    if (env.moon > 0.01) {
+      const halo = ctx.createRadialGradient(sx, sy, 6, sx, sy, 46);
+      halo.addColorStop(0, `rgba(235,242,255,${(env.moon * 0.4).toFixed(3)})`);
+      halo.addColorStop(1, 'rgba(235,242,255,0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 46, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = `rgba(244,248,255,${(env.moon * 0.95).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 14, 0, TAU);
+      ctx.fill();
+    }
+
+    if (cloudSprites) {
+      const a = cloudSprites[env.i];
+      const b = cloudSprites[env.j];
       for (const c of clouds) {
-        ctx.globalAlpha = c.alpha;
-        ctx.drawImage(cloudSprite, c.x - 220 * c.scale, c.y - 85 * c.scale, 440 * c.scale, 170 * c.scale);
+        const dx = c.x - 220 * c.scale;
+        const dy = c.y - 85 * c.scale;
+        const dw = 440 * c.scale;
+        const dh = 170 * c.scale;
+        if (env.f < 1) {
+          ctx.globalAlpha = c.alpha * env.cloudAlpha * (1 - env.f);
+          ctx.drawImage(a, dx, dy, dw, dh);
+        }
+        if (env.f > 0) {
+          ctx.globalAlpha = c.alpha * env.cloudAlpha * env.f;
+          ctx.drawImage(b, dx, dy, dw, dh);
+        }
       }
       ctx.globalAlpha = 1;
     }
@@ -630,7 +755,7 @@
     ctx.save();
     ctx.translate(p.x + 4, p.y + 7);
     ctx.rotate(p.heading);
-    ctx.fillStyle = 'rgba(38,62,92,0.075)';
+    ctx.fillStyle = `rgba(16,28,56,${env.shadowAlpha.toFixed(3)})`;
     tracePoly(silhouette);
     ctx.fill();
     ctx.restore();
@@ -639,7 +764,7 @@
   function drawPlane(p) {
     const pts = planePoints(p);
     const bank = clamp(p.bank, -1, 1);
-    const lit = clamp(0.5 + 0.5 * Math.cos(p.heading - LIGHT_ANGLE), 0, 1);
+    const lit = clamp(0.5 + 0.5 * Math.cos(p.heading - env.lightAngle), 0, 1);
 
     let warmth = 0;
     if (fireOn && pointer.active && !p.burning) {
@@ -647,13 +772,14 @@
       warmth = clamp(1 - d / 165, 0, 1) * 0.75;
     }
 
-    const paper = [252, 249, 241];
+    const paper = env.paper;
     const char = [36, 30, 28];
     const charAmount = p.burning ? clamp(p.burn * 1.35, 0, 1) : 0;
-    const leftBright = 0.88 + 0.14 * lit + 0.05 * bank;
-    const rightBright = 0.88 + 0.14 * (1 - lit) - 0.05 * bank;
-    const keelLeftBright = 0.66 + 0.08 * lit;
-    const keelRightBright = 0.62 + 0.08 * (1 - lit);
+    const pl = env.paperLight;
+    const leftBright = (0.88 + 0.14 * lit + 0.05 * bank) * pl;
+    const rightBright = (0.88 + 0.14 * (1 - lit) - 0.05 * bank) * pl;
+    const keelLeftBright = (0.66 + 0.08 * lit) * pl;
+    const keelRightBright = (0.62 + 0.08 * (1 - lit)) * pl;
 
     ctx.save();
     ctx.translate(p.x, p.y);
@@ -753,13 +879,14 @@
     const y = pointer.y;
 
     if (!fireOn) {
-      // Quiet cursor marker when the fire is off
-      ctx.strokeStyle = 'rgba(96,116,138,0.55)';
+      // Quiet cursor marker when the fire is off; lightens against the night sky
+      const tone = env.moon > 0.4 ? '235,242,255' : '96,116,138';
+      ctx.strokeStyle = `rgba(${tone},0.55)`;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.arc(x, y, 7, 0, TAU);
       ctx.stroke();
-      ctx.fillStyle = 'rgba(96,116,138,0.65)';
+      ctx.fillStyle = `rgba(${tone},0.65)`;
       ctx.beginPath();
       ctx.arc(x, y, 1.6, 0, TAU);
       ctx.fill();
@@ -814,6 +941,7 @@
   }
 
   function render() {
+    env = computeEnvironment(time);
     drawSky();
 
     // Fire halo sits behind the planes so nearby paper catches the light.
@@ -901,6 +1029,7 @@
   document.addEventListener('visibilitychange', () => { lastFrame = 0; });
   setTimeout(() => hint.classList.add('dim'), 9000);
 
+  buildStars();
   resize();
   requestAnimationFrame(frame);
 })();

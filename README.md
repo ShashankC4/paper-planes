@@ -14,6 +14,10 @@ Open `index.html` in any modern browser — no install, build step, or server re
 
 All audio is synthesized in the browser with the Web Audio API — no audio files or downloads. The background music is a slow, calm ambient pad (a gently crossfading Cmaj9 → Am9 → Fmaj7 → G6add9 progression) with sparse pentatonic bell notes and a whisper of breeze. Sound effects include a flame whoosh on ignition, quiet fire crackle, a paper sizzle when a plane burns, and soft air swishes as startled planes scatter. Browsers require a click before audio can start, so audio begins on your first interaction; both mute choices are remembered locally.
 
+## Day cycle
+
+The sky slowly cycles through **day → afternoon → evening → night** (~26 seconds per mood, looping continuously). Gradients, sun/moon position, cloud tint, twinkling stars, shadow strength, and the light direction on the folded paper all transition smoothly with the time of day.
+
 ## Flock behaviour
 
 Planes use Boids flocking (separation, alignment, cohesion) with a spatial hash grid, plus a hard minimum-distance solver so they never collide. Population scales with screen size.
