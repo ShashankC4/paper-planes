@@ -256,12 +256,12 @@
 
   function cracklePop(delay = 0, gain = 0.05) {
     noiseBurst({
-      type: 'highpass',
-      freq: 2200 + Math.random() * 2200,
-      q: 0.7,
-      duration: 0.018 + Math.random() * 0.025,
+      type: 'bandpass',
+      freq: 2200 + Math.random() * 2000,
+      q: 1.2,
+      duration: 0.025 + Math.random() * 0.025,
       gain,
-      attack: 0.002,
+      attack: 0.005,
       delay,
     });
   }
@@ -285,13 +285,50 @@
     const c = ensure();
     if (!c) return;
     const nowMs = c.currentTime * 1000;
-    if (nowMs - lastBurnAt < 75) return;
+    if (nowMs - lastBurnAt < 110) return;
     lastBurnAt = nowMs;
 
-    noiseBurst({ type: 'bandpass', freq: 2500, freqEnd: 850, q: 1.1, duration: 0.3, gain: 0.26, attack: 0.004 });
-    const pops = 3 + Math.floor(Math.random() * 3);
+    const v = 0.92 + Math.random() * 0.16; // slight variation between burns
+
+    // 1. Soft ignition flare: swells up gently instead of snapping on.
+    noiseBurst({
+      type: 'lowpass',
+      freq: 480 * v,
+      freqEnd: 1150 * v,
+      q: 0.7,
+      duration: 0.32,
+      gain: 0.17,
+      attack: 0.055,
+    });
+    thump(135 * v, 58, 0.19, 0.045);
+
+    // 2. Paper curling and crinkling as the fold catches.
+    noiseBurst({
+      type: 'bandpass',
+      freq: 1500 * v,
+      freqEnd: 2700 * v,
+      q: 0.9,
+      duration: 0.42,
+      gain: 0.12,
+      attack: 0.03,
+      rate: 0.95 + Math.random() * 0.15,
+    });
+
+    // 3. Thin sizzling tail that fades out like burning paper.
+    noiseBurst({
+      type: 'highpass',
+      freq: 3100 * v,
+      q: 0.7,
+      duration: 0.55,
+      gain: 0.045,
+      attack: 0.08,
+      delay: 0.06,
+    });
+
+    // 4. Scattered small crackles, starting after the flare so nothing clicks at t = 0.
+    const pops = 4 + Math.floor(Math.random() * 4);
     for (let i = 0; i < pops; i++) {
-      cracklePop(0.02 + Math.random() * 0.26, 0.05 + Math.random() * 0.08);
+      cracklePop(0.09 + Math.random() * 0.48, 0.022 + Math.random() * 0.038);
     }
   }
 
