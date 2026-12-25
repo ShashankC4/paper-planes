@@ -27,7 +27,7 @@
       minSpeed: 52, maxSpeed: 76, maxForce: 118,
       personalSpace: 34, perception: 96,
       wSeparation: 1.65, wAlignment: 1.00, wCohesion: 0.78, wWander: 0.32,
-      fireFear: 175, fireStrength: 1.00, panicBoost: 0.55,
+      fireFear: 188, fireStrength: 1.05, panicBoost: 0.62,
       sizeRange: [0.94, 1.07],
     },
     aggressive: {
@@ -35,7 +35,7 @@
       minSpeed: 88, maxSpeed: 130, maxForce: 270,
       personalSpace: 33, perception: 108,
       wSeparation: 2.00, wAlignment: 0.45, wCohesion: 0.12, wWander: 0.65,
-      fireFear: 118, fireStrength: 0.85, panicBoost: 0.45,
+      fireFear: 128, fireStrength: 0.90, panicBoost: 0.52,
       sizeRange: [0.93, 1.05],
     },
     introvert: {
@@ -43,7 +43,7 @@
       minSpeed: 42, maxSpeed: 62, maxForce: 108,
       personalSpace: 58, perception: 78,
       wSeparation: 2.20, wAlignment: 0.22, wCohesion: 0.00, wWander: 0.55,
-      fireFear: 228, fireStrength: 1.50, panicBoost: 0.85,
+      fireFear: 242, fireStrength: 1.55, panicBoost: 0.92,
       sizeRange: [0.90, 1.01],
     },
   };
@@ -365,7 +365,7 @@
       // and swerve tangentially around the flame instead of stalling in front of it.
       let panic = 0;
       if (fireOn && pointer.active) {
-        const lead = 0.30;
+        const lead = 0.34;
         const aheadX = p.x + p.vx * lead;
         const aheadY = p.y + p.vy * lead;
         const dNow = Math.hypot(p.x - pointer.x, p.y - pointer.y);
@@ -379,16 +379,16 @@
           awayX /= l; awayY /= l;
           const tangX = -awayY * p.swerveSide;
           const tangY = awayX * p.swerveSide;
-          const strength = t.maxForce * t.fireStrength * (panic * panic * 4.2 + panic * 0.6);
+          const strength = t.maxForce * t.fireStrength * (panic * panic * 4.6 + panic * 0.7);
           ax += (awayX + tangX * 0.55) * strength;
           ay += (awayY + tangY * 0.55) * strength;
         }
       }
       if (panic > 0.4 && p.panic < 0.2) window.PaperSound.whoosh(panic);
-      p.panic += (panic - p.panic) * Math.min(1, dt * 8);
+      p.panic += (panic - p.panic) * Math.min(1, dt * 11);
 
       const aLen = Math.hypot(ax, ay);
-      const maxA = t.maxForce * (1 + p.panic * 0.8);
+      const maxA = t.maxForce * (1 + p.panic * 1.0);
       if (aLen > maxA) {
         ax = (ax / aLen) * maxA;
         ay = (ay / aLen) * maxA;
